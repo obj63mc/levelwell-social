@@ -112,9 +112,12 @@ export const flagReconnect = internalMutation({
 export const onComplete = internalMutation({
   args: vOnCompleteArgs(v.object({ postId: v.id("posts") })),
   returns: v.null(),
-  handler: async (ctx, { context, result }) => {
+  handler: async (ctx, { workId, context, result }) => {
     const post = await ctx.db.get("posts", context.postId);
     if (!post || post.status === "canceled") return null;
+    // A reschedule cancels the old job and enqueues a new one; the old job's
+    // cancel callback arrives afterwards and must not touch the live schedule.
+    if (post.workId !== workId) return null;
     const channels = [post.facebook, post.instagram].filter((c): c is NonNullable<typeof c> => c !== undefined);
     const published = channels.filter((c) => c.status === "published").length;
     const errors = channels.map((c) => c.error).filter((e): e is string => !!e);

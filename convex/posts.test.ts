@@ -186,6 +186,32 @@ describe("posts.create", () => {
     await expect(t.mutation(api.posts.retry, { sessionToken, postId })).rejects.toThrow(/Only failed/);
   });
 
+  test("reschedule survives the old job's cancel callback and stays in the queue and calendar", async () => {
+    const t = setup();
+    const { sessionToken, profileId } = await login(t, "a", "p1");
+    const img = await upload(t, sessionToken, profileId);
+    const original = Date.now() + 3600_000;
+    const moved = original + 24 * 3600_000;
+    const postId = await t.mutation(api.posts.create, { sessionToken, profileId, caption: "", mediaIds: [img], targets: { facebook: true, instagram: true }, scheduledAt: original });
+    const oldWorkId = (await t.run((ctx) => ctx.db.get("posts", postId)))!.workId;
+
+    await t.mutation(api.posts.reschedule, { sessionToken, postId, scheduledAt: moved });
+    const newWorkId = (await t.run((ctx) => ctx.db.get("posts", postId)))!.workId;
+    expect(newWorkId).toBeDefined();
+    expect(newWorkId).not.toBe(oldWorkId);
+
+    // The workpool reports the canceled original job after the reschedule commits.
+    await t.mutation(internal.publish.onComplete, { workId: oldWorkId as never, context: { postId }, result: { kind: "canceled" } });
+
+    expect(await t.run((ctx) => ctx.db.get("posts", postId))).toMatchObject({ status: "scheduled", scheduledAt: moved, workId: newWorkId });
+    const queue = await t.query(api.posts.listActive, { sessionToken, profileId });
+    expect(queue.map((p) => p._id)).toContain(postId);
+    const oldDay = await t.query(api.posts.listRange, { sessionToken, profileId, start: original - 60_000, end: original + 60_000 });
+    expect(oldDay).toEqual([]);
+    const newDay = await t.query(api.posts.listRange, { sessionToken, profileId, start: moved - 60_000, end: moved + 60_000 });
+    expect(newDay.map((p) => p._id)).toEqual([postId]);
+  });
+
   test("remove deletes a failed post and its media; anything else is refused", async () => {
     const t = setup();
     const { sessionToken, profileId } = await login(t, "a", "p1");
@@ -387,11 +413,16 @@ describe("media cleanup", () => {
     }
   }
 
+  /** The job onComplete must be called for: the one the post currently tracks. */
+  async function currentWorkId(t: ReturnType<typeof convexTest>, postId: Id<"posts">) {
+    return (await t.run((ctx) => ctx.db.get("posts", postId)))!.workId as never;
+  }
+
   /** Drives a post through publish and then the workpool completion hook. */
   async function publishAndSettle(t: ReturnType<typeof convexTest>, postId: Id<"posts">) {
     await t.action(internal.publish.run, { postId });
     await t.mutation(internal.publish.onComplete, {
-      workId: "w" as never,
+      workId: await currentWorkId(t, postId),
       context: { postId },
       result: { kind: "success", returnValue: null },
     });
@@ -467,7 +498,7 @@ describe("media cleanup", () => {
     const partial = await t.mutation(api.posts.create, { ...base, mediaIds: [both], targets: { facebook: true, instagram: true } });
     await expect(t.action(internal.publish.run, { postId: partial })).rejects.toThrow(/instagram/);
     await t.mutation(internal.publish.onComplete, {
-      workId: "w" as never,
+      workId: await currentWorkId(t, partial),
       context: { postId: partial },
       result: { kind: "failed", error: "instagram: boom" },
     });
