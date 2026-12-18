@@ -221,7 +221,6 @@ export default defineSchema({
     slug: v.string(),
     lastUpdated: v.string(),
   })
-    .index("by_collectionId", ["collectionId"])
     .index("by_collectionId_and_itemId", ["collectionId", "itemId"]),
 
   // Raw, signature-verified Meta webhook deliveries (processed by the inbox later).

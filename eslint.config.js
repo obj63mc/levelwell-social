@@ -84,4 +84,9 @@ export default defineConfig([
     rules: { "react-refresh/only-export-components": "off" },
   },
   ...convexPlugin.configs.recommended,
+  {
+    // convex-test reads deployment env from process.env, so tests set it there.
+    files: ["convex/**/*.test.ts"],
+    rules: { "@convex-dev/no-process-env": "off" },
+  },
 ]);

@@ -93,7 +93,7 @@ export const status = query({
     // Bounded by the picker's usefulness, not the collection size.
     const posts = await ctx.db
       .query("webflowBlogPosts")
-      .withIndex("by_collectionId", (q) => q.eq("collectionId", config.blogCollectionId))
+      .withIndex("by_collectionId_and_itemId", (q) => q.eq("collectionId", config.blogCollectionId))
       .take(5000);
     return {
       enabled: true,
@@ -368,7 +368,7 @@ export const searchBlogPosts = query({
     if (!config || !webflowEnabled()) return [];
     const rows = await ctx.db
       .query("webflowBlogPosts")
-      .withIndex("by_collectionId", (q) => q.eq("collectionId", config.blogCollectionId))
+      .withIndex("by_collectionId_and_itemId", (q) => q.eq("collectionId", config.blogCollectionId))
       .take(5000);
     const needle = args.q.trim().toLowerCase();
     const matches = needle ? rows.filter((r) => r.name.toLowerCase().includes(needle)) : rows;

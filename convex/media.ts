@@ -134,6 +134,8 @@ export const purgePreview = internalQuery({
     tombstones: v.number(),
   }),
   handler: async (ctx) => {
+    // One-shot diagnostic run from the CLI, never subscribed to, so a stale cache can't matter.
+    // eslint-disable-next-line @convex-dev/no-time-or-random-in-queries
     const now = Date.now();
     const out = { postsToPurge: 0, mediaFromPosts: 0, bytesFromPosts: 0, postsHeldBack: 0, abandonedUploads: 0, tombstones: 0 };
     for (const post of await ctx.db.query("posts").withIndex("by_status", (q) => q.eq("status", "published")).collect()) {
