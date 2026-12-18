@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
+import { errorMessage } from "@/lib/errors";
 
 type Site = { id: string; name: string; collections: { id: string; name: string }[] };
 type Field = { slug: string; name: string; type: string; required: boolean; refCollectionId?: string };
@@ -72,7 +73,7 @@ export default function Settings({ sessionToken, onBack }: { sessionToken: strin
           setMapping(status.config.fields);
         }
       })
-      .catch((e) => live && setError(describe(e)));
+      .catch((e) => live && setError(errorMessage(e)));
     return () => {
       live = false;
     };
@@ -84,7 +85,7 @@ export default function Settings({ sessionToken, onBack }: { sessionToken: strin
     let live = true;
     describeCollection({ sessionToken, collectionId })
       .then((res) => live && setLoaded({ collectionId, fields: res.fields }))
-      .catch((e) => live && setError(describe(e)));
+      .catch((e) => live && setError(errorMessage(e)));
     return () => {
       live = false;
     };
@@ -117,7 +118,7 @@ export default function Settings({ sessionToken, onBack }: { sessionToken: strin
       });
       setSaved(true);
     } catch (e) {
-      setError(describe(e));
+      setError(errorMessage(e));
     } finally {
       setBusy(null);
     }
@@ -129,7 +130,7 @@ export default function Settings({ sessionToken, onBack }: { sessionToken: strin
     try {
       await refresh({ sessionToken, full });
     } catch (e) {
-      setError(describe(e));
+      setError(errorMessage(e));
     } finally {
       setBusy(null);
     }
@@ -298,9 +299,4 @@ export default function Settings({ sessionToken, onBack }: { sessionToken: strin
       </CardContent>
     </Card>
   );
-}
-
-function describe(e: unknown): string {
-  if (e && typeof e === "object" && "data" in e && typeof e.data === "string") return e.data;
-  return e instanceof Error ? e.message : String(e);
 }

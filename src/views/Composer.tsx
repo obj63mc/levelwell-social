@@ -18,6 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import WebflowSection from "@/components/WebflowSection";
 import { emptyWebflowDraft, webflowArg, webflowProblems, type WebflowDraft } from "@/lib/webflow";
 import type { ProfileSummary } from "@/views/Dashboard";
+import { errorMessage } from "@/lib/errors";
 
 export type Channel = "facebook" | "instagram";
 
@@ -165,7 +166,7 @@ export default function Composer({ sessionToken, profiles, initialChannel, onDon
       });
       onDone();
     } catch (e) {
-      setError(describe(e));
+      setError(errorMessage(e));
     } finally {
       setSubmitting(false);
     }
@@ -501,9 +502,4 @@ function collaboratorList(raw: string): string[] {
     .split(/[,\s]+/)
     .map((s) => s.trim().replace(/^@/, ""))
     .filter(Boolean);
-}
-
-function describe(e: unknown): string {
-  if (e && typeof e === "object" && "data" in e && typeof e.data === "string") return e.data;
-  return e instanceof Error ? e.message : String(e);
 }

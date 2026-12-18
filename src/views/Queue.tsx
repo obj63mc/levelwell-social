@@ -7,6 +7,7 @@ import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { fromLocalInputValue, toLocalInputValue } from "@/lib/media";
 import { STATUS_LABEL } from "@/lib/posts";
+import { errorMessage } from "@/lib/errors";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -77,7 +78,7 @@ function Row({ post, sessionToken }: { post: Post; sessionToken: string }) {
       await fn();
       setEditing(false);
     } catch (e) {
-      setError(e && typeof e === "object" && "data" in e && typeof e.data === "string" ? e.data : e instanceof Error ? e.message : String(e));
+      setError(errorMessage(e));
     }
   }
 

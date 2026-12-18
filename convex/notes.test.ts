@@ -63,4 +63,19 @@ describe("notes", () => {
       t.query(api.notes.listRange, { sessionToken: other.sessionToken, profileId, start: "2026-10-01", end: "2026-11-01" }),
     ).rejects.toThrow(/forbidden/);
   });
+
+  test("move changes only the day, and only for the note's own Page", async () => {
+    const t = convexTest(schema, modules);
+    const { sessionToken, profileId } = await login(t, "a", "p1");
+    const other = await login(t, "b", "p2");
+    const noteId = await t.mutation(api.notes.create, { sessionToken, profileId, date: "2026-10-18", body: "Launch week" });
+
+    await t.mutation(api.notes.move, { sessionToken, noteId, date: "2026-10-22" });
+    expect(await t.query(api.notes.listRange, { sessionToken, profileId, start: "2026-10-01", end: "2026-11-01" })).toEqual([
+      { _id: noteId, date: "2026-10-22", body: "Launch week" },
+    ]);
+
+    await expect(t.mutation(api.notes.move, { sessionToken, noteId, date: "Oct 23" })).rejects.toThrow(/YYYY-MM-DD/);
+    await expect(t.mutation(api.notes.move, { sessionToken: other.sessionToken, noteId, date: "2026-10-23" })).rejects.toThrow(/forbidden/);
+  });
 });

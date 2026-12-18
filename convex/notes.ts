@@ -69,6 +69,18 @@ export const update = mutation({
   },
 });
 
+/** Drag-and-drop on the calendar: the note keeps its text and moves to another day. */
+export const move = mutation({
+  args: { ...sessionArgs, noteId: v.id("notes"), date: v.string() },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const session = await requireSession(ctx, args.sessionToken);
+    const note = await loadNote(ctx, session, args.noteId);
+    await ctx.db.patch("notes", note._id, { date: validateDate(args.date) });
+    return null;
+  },
+});
+
 export const remove = mutation({
   args: { ...sessionArgs, noteId: v.id("notes") },
   returns: v.null(),
