@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import workpool from "@convex-dev/workpool/test";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
+import { publishPool } from "./lib/pool";
 import schema from "./schema";
 
 const modules = import.meta.glob("./**/*.ts");
@@ -492,10 +493,21 @@ describe("media cleanup", () => {
     await t.mutation(internal.media.cleanup, {});
     expect(await t.run((ctx) => ctx.db.get("media", kept))).not.toBeNull();
 
+    // Demo rows keep their thumbnails.
+    const demo = await upload(t, sessionToken, profileId);
+    const demoPost = await t.mutation(api.posts.create, { ...base, mediaIds: [demo] });
+    await t.run((ctx) => ctx.db.patch("posts", demoPost, { status: "published", demo: true }));
+    await t.mutation(internal.media.cleanup, {});
+    expect(await t.run((ctx) => ctx.db.get("media", demo))).not.toBeNull();
+
     // A partially failed post keeps its media so retry still has files to send.
     stubGraph({ fail: /\/media_publish$/ });
     const both = await upload(t, sessionToken, profileId);
     const partial = await t.mutation(api.posts.create, { ...base, mediaIds: [both], targets: { facebook: true, instagram: true } });
+    // This test plays the pool's part by hand; the job create queued would otherwise
+    // run again while scheduled functions settle and leave the post "publishing".
+    const queued = await currentWorkId(t, partial);
+    await t.run((ctx) => publishPool.cancel(ctx, queued));
     await expect(t.action(internal.publish.run, { postId: partial })).rejects.toThrow(/instagram/);
     await t.mutation(internal.publish.onComplete, {
       workId: await currentWorkId(t, partial),
@@ -506,13 +518,6 @@ describe("media cleanup", () => {
     expect(await t.run((ctx) => ctx.db.get("posts", partial))).toMatchObject({ status: "partially_failed" });
     expect(await t.run((ctx) => ctx.db.get("media", both))).not.toBeNull();
     await t.mutation(api.posts.retry, { sessionToken, postId: partial });
-
-    // Demo rows keep their thumbnails.
-    const demo = await upload(t, sessionToken, profileId);
-    const demoPost = await t.mutation(api.posts.create, { ...base, mediaIds: [demo] });
-    await t.run((ctx) => ctx.db.patch("posts", demoPost, { status: "published", demo: true }));
-    await t.mutation(internal.media.cleanup, {});
-    expect(await t.run((ctx) => ctx.db.get("media", demo))).not.toBeNull();
   });
 
   test("cleanup drains abandoned uploads and old tombstones, then converges", async () => {
